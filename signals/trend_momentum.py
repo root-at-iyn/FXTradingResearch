@@ -1,6 +1,7 @@
 import pandas as pd
-from data.features import Intraday, Indicator, Pattern
+from data.features import Indicator, Pattern
 from data.candle import Candle
+from data.intraday import Intraday
 
 def apply_trend_momentum(data: pd.DataFrame, pipsize: float = 0.0001) -> pd.DataFrame:
     """Apply features and indicators to OHLC dataframe"""
@@ -16,18 +17,7 @@ def apply_trend_momentum(data: pd.DataFrame, pipsize: float = 0.0001) -> pd.Data
     data =  Candle().vectorised_apply(data)
     # intraday properties
     intraday = Intraday()
-    data["Iday_Idx"] = data.apply(intraday.index, axis=1, args=[data.index])
-    data[["Iday_High","Iday_H_Idx"]] = data.apply(
-        intraday.high, axis=1, result_type='expand')
-    data[["Iday_Low", "Iday_L_Idx"]] = data.apply(
-        intraday.low, axis=1, result_type='expand')
-    data[["Iday_HClose", "Iday_HC_Idx"]] = data.apply(
-        intraday.highest_close, axis=1, result_type='expand')
-    data[["Iday_LClose", "Iday_LC_Idx"]] = data.apply(
-        intraday.lowest_close, axis=1, result_type='expand')
-    data["Iday_Range"] = data.apply(intraday.range, axis=1)
-    data["Close_Pct_DHigh"] = data.apply(intraday.close_pct_iday_high, axis=1)
-    data["Open_Pct_DHigh"] = data.apply(intraday.open_pct_iday_high, axis=1)
+    data = intraday.non_vectorised_apply(data)
     # indicators
     indicator = Indicator()
     # Daily References

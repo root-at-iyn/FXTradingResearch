@@ -1,26 +1,121 @@
-from pandas import DataFrame, Timedelta
+from pandas import DataFrame, Series, Timedelta, DateOffset
+import numpy as np
 class SessionTimes():
-    """Class to handle FX Session times"""
+    """Class to handle FX Session times
+    
+    tf_minutes: Sets the timeframe minutes used
+    to calculate session times by intraday indexing
+    """
 
-    def __init__(self) -> None:
-        pass
+    def __init__(
+            self, 
+            df: DataFrame, 
+            hour_start_of_day: int = 17, 
+            tf_minutes: int = 15
+            ) -> None:
+        self.df = df
+        self.daily_session_list = []
+        self.tf_minutes = tf_minutes
+        self.bars_per_hr = (60 / self.tf_minutes)
+        self.hour_start_of_day = hour_start_of_day
+        self.tyo_open = \
+            (19 + 24 - self.hour_start_of_day) % 24 * self.bars_per_hr # 19:00
+        self.ldn_open = \
+            (2 + 24 - self.hour_start_of_day) % 24 * self.bars_per_hr # 02:00
+        self.ny_open = \
+            (7 + 24 - self.hour_start_of_day) % 24 * self.bars_per_hr # 07:00
+        self.ny_close = 24 * self.bars_per_hr # 17:00
+        self.start = 0
+        self.tyo_high = 0.0
+        self.tyo_low = 0.0
+        self.ldn_high = 0.0
+        self.ldn_low = 0.0
+        self.ny_high = 0.0
+        self.ny_low = 0.0
 
-    @staticmethod
-    def vectorised_apply(df: DataFrame):
-        """Returns Global FX Session start and end times"""
-        # Intraday Index
-        hour_start_of_day: int = 17
-        tf_minutes: int = 15
-        df["Iday_Idx"] = \
-            (((df.index.hour + (24 - hour_start_of_day)) * (60 / tf_minutes)) \
-             + (df.index.minute /tf_minutes )) % ((60 / tf_minutes) * 24)
-        df["FX_Open"] = df.iloc[df["Idx"]-df["Iday_Idx"]+1].index # 17:15 EST
-        df["FX_Close"] = df["FX_Open"] + Timedelta(hours=23,minutes=45) # 17:00 EST
-        df["TYO_Open"] = df["FX_Open"] + Timedelta(hours=1,minutes=45) # 19:00 EST
-        df["TYO_Close"] = df["FX_Open"] + Timedelta(hours=10, minutes=45) # 04:00 EST
-        df["LDN_Open"] = df["FX_Open"] + Timedelta(hours=8, minutes=45) # 02:00 EST
-        df["LDN_Close"] = df["FX_Open"] + Timedelta(hours=17, minutes=45) # 11:00 EST
-        df["NY_Open"] = df["FX_Open"] + Timedelta(hours=13, minutes=45) # 07:00 EST
-        df["NY_Close"] = df["FX_Open"] + Timedelta(hours=23,minutes=45) # 17:00 EST
+    def daily_sessions(self, df: Series, iday_idx: Series):
+        """Return a list of daily FX sessions between 17:15 and 16:45 EST"""
+        idx = int(df["Idx"])
+        if iday_idx[idx-1] == 95:
+            self.start = idx 
+        if iday_idx[idx] == 95:
+            self.daily_session_list.append(self.df.iloc[self.start:idx+1])
+        return self.daily_session_list
+    
+    def tokyo_high(self, df: Series):
+        """Returns Tokyo Session High (Pre-London Open)
+        Tokyo session starts at 19:00 EST 
+        which is 2 hours after the start of the FX Day Open\n
+        iday_idx is calulated by (60 minutes / tf_minutes) * (fx_open_hr - tyo_open_hr)
+        """
+        iday_idx = int(df["Iday_Idx"])
+        if iday_idx == self.tyo_open:
+            self.tyo_high = 0.0
+        if iday_idx >= self.tyo_open and iday_idx < self.ldn_open:
+            if df["High"] > self.tyo_high:
+                self.tyo_high = df["High"]
+        return self.tyo_high
 
-        return df
+    def tokyo_low(self, df: Series):
+        """Returns Tokyo Session Low (Pre-London Open)"""
+        iday_idx = int(df["Iday_Idx"])
+        if iday_idx == self.tyo_open:
+            self.tyo_low = 99999.0
+        if iday_idx >= self.tyo_open and iday_idx < self.ldn_open:
+            if df["Low"] < self.tyo_low:
+                self.tyo_low = df["Low"]
+        return self.tyo_low
+
+    def london_high(self, df: Series):
+        """Returns London Session High (Pre-New-York Open)
+        """
+        iday_idx = int(df["Iday_Idx"])
+        if iday_idx == self.ldn_open:
+            self.ldn_high = 0.0
+        if iday_idx >= self.ldn_open and iday_idx < self.ny_open:
+            if df["High"] > self.ldn_high:
+                self.ldn_high = df["High"]
+        return self.ldn_high
+
+    def london_low(self, df: Series):
+        """Returns London Session Low (Pre-New-York Open)"""
+        iday_idx = int(df["Iday_Idx"])
+        if iday_idx == self.ldn_open:
+            self.ldn_low = 99999.0
+        if iday_idx >= self.ldn_open and iday_idx < self.ny_open:
+            if df["Low"] < self.ldn_low:
+                self.ldn_low = df["Low"]
+        return self.ldn_low
+
+    def new_york_high(self, df: Series):
+        """Returns New York Session High (Pre-FX-Close)
+        """
+        iday_idx = int(df["Iday_Idx"])
+        if iday_idx == self.ny_open:
+            self.ny_high = 0.0
+        if iday_idx >= self.ny_open and iday_idx < self.ny_close:
+            if df["High"] > self.ny_high:
+                self.ny_high = df["High"]
+        return self.ny_high
+
+    def new_york_low(self, df: Series):
+        """Returns New York Session Low (Pre-FX-Close)"""
+        iday_idx = int(df["Iday_Idx"])
+        if iday_idx == self.ny_open:
+            self.ny_low = 99999.0
+        if iday_idx >= self.ny_open and iday_idx < self.ny_close:
+            if df["Low"] < self.ny_low:
+                self.ny_low = df["Low"]
+        return self.ny_low
+
+    
+    def non_vectorised_apply(self):
+        """Apply session related features to the dataframe using pandas apply"""
+        # self.df.apply(self.daily_sessions, axis=1, args=[self.df["Iday_Idx"].to_numpy()])
+        self.df["TYO_High"] = self.df.apply(self.tokyo_high, axis=1)
+        self.df["TYO_Low"] = self.df.apply(self.tokyo_low, axis=1)
+        self.df["LDN_High"] = self.df.apply(self.london_high, axis=1)
+        self.df["LDN_Low"] = self.df.apply(self.london_low, axis=1)
+        self.df["NY_High"] = self.df.apply(self.new_york_high, axis=1)
+        self.df["NY_Low"] = self.df.apply(self.new_york_low, axis=1)
+        return self.df

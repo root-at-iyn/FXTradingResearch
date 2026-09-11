@@ -1,4 +1,4 @@
-from pandas import Series, DataFrame
+from pandas import DataFrame
 
 class Candle():
     """
@@ -14,10 +14,11 @@ class Candle():
         pass
         
     @staticmethod
-    def vectorised_apply(df):
+    def vectorised_apply(df: DataFrame):
         """Apply Candle related features as columns 
         using pandas vectorized operations"""
-        df["CHG"] = df["Close"] - df["Open"]
+
+        df["CHG"] = df["Close"] - df["Close"].shift(1)
         df["Body"] = abs(df["Open"] - df["Close"])
         df["Range"] = df["High"] - df["Low"]
         # Candle Upper Wick
