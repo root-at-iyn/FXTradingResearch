@@ -14,6 +14,10 @@ class SessionTimes():
             tf_minutes: int = 15
             ) -> None:
         self.df = df
+        self.open = np.array(self.df["Open"])
+        self.high = np.array(self.df["High"])
+        self.low = np.array(self.df["Low"])
+        self.close = np.array(self.df["Close"])
         self.daily_session_list = []
         self.tf_minutes = tf_minutes
         self.bars_per_hr = (60 / self.tf_minutes)
@@ -32,6 +36,17 @@ class SessionTimes():
         self.ldn_low = 0.0
         self.ny_high = 0.0
         self.ny_low = 0.0
+        self.mother_bar = None
+        self.mb_high = None
+        self.mb_low = None
+        self.mb = None 
+        self.mbh = []
+        self.mbl = []
+        self.session_low_bo = set()
+        self.session_low_bo_fail = set()
+        self.session_high_bo = set()
+        self.session_high_bo_fail = set()
+        self.session_bo_fail = []
 
     def daily_sessions(self, df: Series, iday_idx: Series):
         """Return a list of daily FX sessions between 17:15 and 16:45 EST"""
@@ -108,7 +123,75 @@ class SessionTimes():
                 self.ny_low = df["Low"]
         return self.ny_low
 
+    def inside_bar(
+            self, 
+            df: Series,
+            ):
+        """Return whether the open and close of the current bar
+        is inside the high and low of the previous bar"""
+        idx = int(df["Idx"])
+        open_close_max = max([df["Open"],df["Close"]])
+        open_close_min = min([df["Open"],df["Close"]])
+        prev_high = self.high[idx-1]
+        prev_low = self.low[idx-1]
+        inside_bar = False
+        #
+        if self.mother_bar is None and open_close_max < prev_high and open_close_min > prev_low:
+            self.mother_bar = int(idx-1)
+            self.mb_high = self.high[self.mother_bar]
+            self.mb_low = self.low[self.mother_bar]
+            inside_bar = True
+            self.mbh.append(self.mb_high)
+            self.mbl.append(self.mb_low)
+        elif self.mother_bar is not None and open_close_max < self.mb_high \
+        and open_close_min > self.mb_low:
+            inside_bar = True 
+            self.mbh.append(self.mb_high)
+            self.mbl.append(self.mb_low)
+        else:
+            self.mother_bar = None
+            self.mb_high = None 
+            self.mb_low = None
+            self.mbh.append(0.0)
+            self.mbl.append(0.0)
+        return inside_bar
     
+    def session_breakout(self, df: Series):
+        """Return if price broke a session level        
+        """
+        idx = df["Idx"]
+        bo = 0.0
+        bo_failed = 0.0
+
+        # Session Low Breakout
+        lows = [df["NY_Low"], df["LDN_Low"], df["TYO_Low"]]
+        for i in lows:
+            if i not in self.session_low_bo and i not in self.session_low_bo_fail:
+                if self.close[idx-1] > i and self.close[idx] < i:
+                    self.session_low_bo.add(i)
+                    bo = i
+        for i in self.session_low_bo:
+            if i in self.session_low_bo and i not in self.session_low_bo_fail:
+                if self.close[idx-1] < i and self.close[idx] > i:
+                    self.session_low_bo_fail.add(i)
+                    bo_failed = i
+        # Session High Breakout
+        highs = [df["NY_High"], df["LDN_High"], df["TYO_High"]]
+        for i in highs:
+            if i not in self.session_high_bo and i not in self.session_high_bo_fail:
+                if self.close[idx-1] < i and self.close[idx] > i:
+                    self.session_high_bo.add(i)
+                    bo = i
+        for i in self.session_high_bo:
+            if i in self.session_high_bo and i not in self.session_high_bo_fail:
+                if self.close[idx-1] > i and self.close[idx] < i:
+                    self.session_high_bo_fail.add(i)
+                    bo_failed = i
+        self.session_bo_fail.append(bo_failed)
+        return bo
+            
+
+
     def non_vectorised_apply(self):
         """Apply session related features to the dataframe using pandas apply"""
         # self.df.apply(self.daily_sessions, axis=1, args=[self.df["Iday_Idx"].to_numpy()])
@@ -118,4 +201,10 @@ class SessionTimes():
         self.df["LDN_Low"] = self.df.apply(self.london_low, axis=1)
         self.df["NY_High"] = self.df.apply(self.new_york_high, axis=1)
         self.df["NY_Low"] = self.df.apply(self.new_york_low, axis=1)
+        self.df["Session_BO"] = self.df.apply(self.session_breakout, axis=1)
+        self.df["Session_BO_Fail"] = self.session_bo_fail
+        self.df["IB"] = self.df.apply(self.inside_bar, axis=1)
+        self.df["MBH"] = self.mbh
+        self.df["MBL"] = self.mbl
+
         return self.df

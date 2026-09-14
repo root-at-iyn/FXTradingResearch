@@ -28,14 +28,7 @@ class Indicator():
         # momentum
         self.bullish_momentum_count = 0
         self.bearish_momentum_count = 0
-        # fx sessions
-        self.today_fx_open = None
-        self.tokyo_high = 0
-        self.tokyo_low = 0
-        self.london_high = 0
-        self.london_low = 0
-        self.new_york_high = 0
-        self.new_york_low = 0
+
         # Session Breakout
         self.session_level_break = NaT
         self.session_level_break_h = 0
@@ -46,90 +39,10 @@ class Indicator():
         self.session_breakout_confirmed = False
         self.session_breakout_failed = False
      
-    
-   
-        
-        
-        
-    def sma_slope_v2(
-            self, 
-            df: Series, 
-            sma: Series, 
-            dynamic_lookback: Series,
-            pipsize: int = 0.0001
-            ):
-        """Return the angle of a slope since the dynamic_lookback period
-        
-        `dynamic_lookback`: A series of incrementing integers
-        """
-        idx = int(df["Idx"])
-        slope = self.sma_slope(df, sma, dynamic_lookback.iat[idx] ,pipsize=pipsize)
-        return slope
+
     
 
 
-    def velocity(self, df: Series, price_point: Series, period: int, pipsize: float):
-        """Returns the velocity of price movement over time"""
-        idx = int(df["Idx"])
-        return ((price_point.iat[idx] - price_point.iat[idx-period])/pipsize) / (period+1)
-    
-    def momentum(
-            self, 
-            df: Series,
-            sma: str,
-            sma_slope: str,
-            slope_angle: int,
-            atr: Series,
-            velocity: Series,
-            high: Series,
-            low: Series
-            ):
-        """Indicates whether price has bullish momentum or bearish momentum
-        
-        Return Values:
-        - 1 = Bullish Momentum
-        - -1 = Bearish Momentum
-        - 0 = No Momentum
-        """
-        idx = int(df["Idx"])
-        m = 0
-        # Bullish Momentum
-        if velocity.iat[idx] > (velocity.iat[idx-1]) \
-        and (velocity.iat[idx] + velocity.iat[idx-1]) > 0 \
-        and df["Range"] > atr.iat[idx] \
-        and df["Close"] > df[sma] \
-        and df[sma_slope] > (slope_angle * 0.5) \
-        and df["Close"] > high.iat[idx-1] \
-        and df["Close_Pct_High"] < 0.34:
-            self.bullish_momentum_count = 0
-            m = 1
-            self.bullish_momentum_count += 1
-        elif df["Close"] > df[sma] \
-        and df[sma_slope] > slope_angle \
-        and self.bullish_momentum_count > 0:
-            m = 1
-            self.bullish_momentum_count += 1
-        # Bearish Momentum
-        elif (velocity.iat[idx] < velocity.iat[idx-1]) \
-        and (velocity.iat[idx] + velocity.iat[idx-1]) < 0 \
-        and df["Range"] > atr.iat[idx] \
-        and df["Close"] < df[sma] \
-        and df[sma_slope] < (-slope_angle * 0.5) \
-        and df["Close"] < low.iat[idx-1] \
-        and df["Close_Pct_High"] > 0.66:
-            self.bearish_momentum_count = 0
-            m = -1
-            self.bearish_momentum_count += 1
-        elif df["Close"] < df[sma] \
-        and df[sma_slope] < -slope_angle \
-        and self.bearish_momentum_count > 0:
-            m = -1
-            self.bearish_momentum_count += 1
-        else:
-            m = 0
-            self.bullish_momentum_count = 0
-            self.bearish_momentum_count = 0
-        return m
     
     def volatility_spike(self, df: Series, atr: Series, atr_multiplier: int = 2):
         """Return whether price volatility has spiked"""
@@ -169,24 +82,7 @@ class Indicator():
             deviation_spike = 0
         return deviation_spike
 
-        
-    def slope_diff(self, df: Series, slope: Series):
-        """Returns the SMA Slope change"""
-        idx = df["Idx"]
-        return (slope.iloc[idx] - slope.iloc[idx-1])
-        
-    def slope_dvg(self, df: Series, slope: Series, slope_sma: Series):
-        "Returns whether the slope and slope_sma are diverging"
-        idx = int(df["Idx"])
-        if slope.iloc[idx-1] < -45 and slope_sma.iloc[idx-1] < -45 \
-        and df["Slope_CHG"] > 22.5:
-            return 1
-        elif slope.iloc[idx-1] > 45 and slope_sma.iloc[idx-1] > 45 \
-        and df["Slope_CHG"] < -22.5:
-            return -1
-        else:
-            return 0
-        
+               
     
     def levels(self, df: Series, col_names: list[str]):
         """Returns a list of price levels"""
@@ -310,120 +206,7 @@ class Indicator():
         # return data
         return s_test, s_level, s_test_count, r_test, r_level, r_test_count, min_distance
     
-    def fx_session_breakout(
-        self, 
-        df: Series,
-        open: Series, 
-        high: Series,
-        low: Series,
-        close: Series,
-        body: Series
-        ):
-        """Return if price broke out from a session level
-        
-        start: The string name of an FX Session key, e.g. `LDN_Open`
-        end: The string name of an FX Session key, e.g. `NY_Close`
-        """
-        idx = df["Idx"]
-        current_time = df.name
-        session_start = None
-        session_end = None
-        session_high = None
-        session_low = None
-        td = Timedelta(minutes=15)
-        # Session Window
-        if current_time >= df["Session"]["TYO_Open"] \
-        and current_time < df["Session"]["LDN_Open"]:
-            session_start = df["Session"]["TYO_Open"]
-            session_end = df["Session"]["LDN_Open"]
-            session_high = df["NY_High"]
-            session_low = df["NY_Low"]
-        if current_time >= df["Session"]["LDN_Open"] \
-        and current_time < df["Session"]["NY_Open"]:
-            session_start = df["Session"]["LDN_Open"]
-            session_end = df["Session"]["NY_Open"]
-            session_high = df["TYO_High"]
-            session_low = df["TYO_Low"]
-        if current_time >= df["Session"]["NY_Open"] \
-        and current_time < (df["Session"]["NY_Close"] + td):
-            session_start = df["Session"]["NY_Open"]
-            session_end = df["Session"]["NY_Close"] + td
-            session_high = df["LDN_High"]
-            session_low = df["LDN_Low"]
-        # Current FX Session
-        if session_start is not None:
-            if current_time >= session_start \
-            and current_time < session_end:
-                if df.name == session_start:
-                    self.session_level_break = NaT
-                    self.session_level_break_h = 0
-                    self.session_level_break_l = 0
-                    self.session_breakout = 0
-                    self.session_level = 0
-                    self.session_breakout_timestamp = None 
-                    self.session_breakout_confirmed = False
-                    self.session_breakout_failed = False
-                # Bullish BO
-                if close.iat[idx-1] <= session_high \
-                and close.iat[idx] > session_high:
-                    if self.session_level_break_h != session_high:
-                        self.session_level_break = current_time
-                        self.session_level_break_h = session_high
-                        self.session_level = self.session_level_break_h
-                        self.session_breakout = 2
-                    if body.iat[idx] > 2 * body.iat[idx-1] \
-                    and df["Range"] > df["ATR4"] * 1.5:
-                        if self.session_breakout != 1:
-                            self.session_breakout = 1
-                            self.session_level = session_high
-                            self.session_breakout_timestamp = current_time
-                            self.session_breakout_confirmed = False
-                            self.session_breakout_failed = False
-                if self.session_breakout == 1:
-                    # Bullish BO Confirmed 
-                    if self.session_breakout_confirmed is False \
-                    and self.session_breakout_failed is False \
-                    and df["Close"] > high.loc[self.session_breakout_timestamp]:
-                        self.session_breakout_confirmed = True
-                    # Bullish BO Failed
-                    if self.session_breakout_failed is False \
-                    and df["Close"] < session_high \
-                    and df["Close"] < open.loc[self.session_breakout_timestamp]:
-                        self.session_breakout_failed = True
-                # Bearish BO
-                if close.iat[idx-1] >= session_low \
-                and close.iat[idx] < session_low:
-                    if self.session_level_break_l != session_low:
-                        self.session_level_break = current_time
-                        self.session_level_break_l = session_low
-                        self.session_level = self.session_level_break_l
-                        self.session_breakout = -2
-                    if body.iat[idx] > 2 * body.iat[idx-1] \
-                    and df["Range"] > df["ATR4"] * 1.5:
-                        if self.session_breakout != -1:
-                            self.session_breakout = -1
-                            self.session_level = session_low
-                            self.session_breakout_timestamp = current_time
-                            self.session_breakout_confirmed = False
-                            self.session_breakout_failed = False
-                if self.session_breakout == -1:
-                    # Bearish BO Confirmed
-                    if self.session_breakout_confirmed is False \
-                    and self.session_breakout_failed is False \
-                    and df["Close"] < low.loc[self.session_breakout_timestamp]:
-                        self.session_breakout_confirmed = True
-                    # Bearish BO Failed
-                    if self.session_breakout_failed is False \
-                    and df["Close"] > session_low \
-                    and df["Close"] > open.loc[self.session_breakout_timestamp]:
-                        self.session_breakout_failed = True
 
-        return \
-        self.session_level_break, \
-        self.session_breakout, self.session_level, \
-        self.session_breakout_timestamp, \
-        self.session_breakout_confirmed, \
-        self.session_breakout_failed 
 
     def daily_inside_bar(
             self, 
@@ -503,9 +286,6 @@ class Pattern():
         self.close = close
         self.range = range
         self.body = body
-        self.mother_bar = None
-        self.mb_high = None
-        self.mb_low = None
 
     def current_bar(self, df: Series):
         return 1 if df["Close"] > df["Open"] else \
@@ -661,116 +441,7 @@ class Pattern():
                 elif df["Close"] - self.close.iloc[idx-1] /\
                 self.body.iloc[idx-1] > 0.80:
                     return True
-                
-
-
-    def intraday_low_reversal(self, df: Series):
-        """
-        Returns a boolean on whether price failed to close below the 
-        lowest significant intraday low
-        """
-
-        idx = int(df["Idx"])
-        if idx > 0:
-            if df["Low"] < df["Sig_Low"] \
-            and df["Close"] > df["Sig_Low"] \
-            and df["Low"] == df["Iday_Low"]:
-                return True
-
-    def intraday_high_reversal(self, df: Series):
-        """
-        Returns a boolean on whether price failed to close above the highest
-        significant high
-        """
-
-        idx = int(df["Idx"])
-        if idx > 0:
-            if df["High"] > df["Sig_High"] \
-            and df["Close"] < df["Sig_High"] \
-            and df["High"] == df["Iday_High"]:
-                return True
-            
-
-
-        
-    def trend_continuation(self, 
-        df: Series
-        ):
-        """
-        Continuation of bullish trend from SMA support
-
-        #### Trading Conditions
-        - TP = 1:1 (ATR) R/R SMA16
-        """
-        bullish_trend_continuation = False
-        bearish_trend_continuation = False
-        up_slope = 11.25
-        down_slope = -11.25
-        idx = int(df["Idx"])
-        # Uptrend or Consolidation
-        # Bullish SMA Pullback
-        if df["Close"] < df["BB_Upper_16_2"]:
-            if self.current_bar(df) == 1:
-                if df["Open"] < df["SMA16"] \
-                and df["Close"] > df["SMA16"] \
-                and df["Close_Pct_High"] < 0.34 \
-                and df["SMA16_Slope"] > up_slope:
-                    bullish_trend_continuation = True
-                if df["Open"] < df["SMA32"] \
-                and df["Close"] > df["SMA32"] \
-                and df["Close_Pct_High"] < 0.34 \
-                and df["SMA32_Slope"] > up_slope:
-                    bullish_trend_continuation = True
-        # Downtrend or Consolidation
-        # Bearish SMA Pullback
-        if df["Close"] > df["BB_Lower_16_2"]:
-            if self.current_bar(df) == -1:
-                if df["Open"] > df["SMA16"] \
-                and df["Close"] < df["SMA16"] \
-                and df["Close_Pct_High"] > 0.66 \
-                and df["SMA16_Slope"] < down_slope:
-                    bearish_trend_continuation = True
-                if df["Open"] > df["SMA32"] \
-                and df["Close"] < df["SMA32"] \
-                and df["Close_Pct_High"] > 0.66 \
-                and df["SMA32_Slope"] < down_slope:
-                    bearish_trend_continuation = True
-
-        # return data
-        return bullish_trend_continuation, bearish_trend_continuation
-    
-
-    
-    def inside_bar(
-            self, 
-            df: Series,
-            ):
-        """Return whether the open and close of the current bar
-        is inside the high and low of the previous bar"""
-        idx = int(df["Idx"])
-        open_close_max = max([df["Open"],df["Close"]])
-        open_close_min = min([df["Open"],df["Close"]])
-        prev_high = self.high.iloc[idx-1]
-        prev_low = self.low.iloc[idx-1]
-        inside_bar = False
-        #
-        if self.mother_bar is None and open_close_max < prev_high and open_close_min > prev_low:
-            self.mother_bar = int(idx-1)
-            self.mb_high = self.high.iloc[self.mother_bar]
-            self.mb_low = self.low.iloc[self.mother_bar]
-            inside_bar = True
-        elif self.mother_bar is not None and open_close_max < self.mb_high \
-        and open_close_min > self.mb_low:
-            inside_bar = True 
-        else:
-            self.mother_bar = None
-            self.mb_high = None 
-            self.mb_low = None
-        #
-        return inside_bar, self.mother_bar, self.mb_high, self.mb_low
-
-
-                       
+                             
 
     def bullish_momentum(
             self, 

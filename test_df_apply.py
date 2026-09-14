@@ -6,7 +6,7 @@ from data.session import SessionTimes
 from data.day import Daily
 from data.average import Average
 from data.trend import Trend
-import numpy
+from data.features import Pattern
 
 PATH = "./output"
 OUT_PATH = "./research/price_data"
@@ -39,10 +39,7 @@ data = trend.non_vectorised_apply()
 session = SessionTimes(data)
 data = session.non_vectorised_apply()
 
+
 end_time = time.perf_counter()
-print(data.tail(100))
+print(data.loc["2026-03-05 17:15:00-05:00":"2026-03-06 16:45:00-05:00"].tail(100))
 print(f"Execution Time: {end_time - start_time}")
-# tyo_high = numpy.where(session.daily_session_list[-53].between_time("19:00","02:00")["High"] == session.daily_session_list[-53].between_time("19:00","02:00")["High"].max())
-# print(session.daily_session_list[-53].between_time("19:00","02:00"))
-# print(tyo_high[0].min())
-# print(session.daily_session_list[-53].between_time("19:00","02:00").first_valid_index())
