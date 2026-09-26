@@ -7,11 +7,12 @@ from data.day import Daily
 from data.average import Average
 from data.trend import Trend
 from data.features import Pattern
+from data.momentum import Momentum
 
 PATH = "./output"
 OUT_PATH = "./research/price_data"
 SYMBOL = "GBPUSD"
-FILE = f"{SYMBOL}_15mins_1yr_End_20260311.csv"
+FILE = f"{SYMBOL}_15mins_1yr_End_20250311.csv"
 df = pd.read_csv(f"{PATH}/{FILE}")
 #clean IBKR data
 df.drop(columns=["Volume", "WAP", "BarCount"], inplace=True)
@@ -36,10 +37,16 @@ data = average.vectorised_apply()
 trend = Trend(data)
 data = trend.vectorised_apply()
 data = trend.non_vectorised_apply()
+momentum = Momentum(data)
+data = momentum.vectorised_apply()
 session = SessionTimes(data)
 data = session.non_vectorised_apply()
 
 
 end_time = time.perf_counter()
-print(data.loc["2026-03-05 17:15:00-05:00":"2026-03-06 16:45:00-05:00"].tail(100))
+# "2026-02-24 17:15:00-05:00":"2026-02-25 16:45:00-05:00"
+# "2025-12-02 17:15:00-05:00":"2025-12-03 16:45:00-05:00" uptrend example
+# print(data.query("(Iday_Idx == 36 or Iday_Idx == 56) and BS_SMA_CHG >= 24")[["SMA_CC", "SMA16_Deg", "BS_SMA_CHG", "High_LT_SMA", "Low_GT_SMA"]].tail(100))
+print(data.query("Iday_Idx == 36 and Session_BO > 0")[["Session_BO", "ADR_14", "Iday_Range"]].tail(100))
 print(f"Execution Time: {end_time - start_time}")
+# print(data.loc[(data["Day_Idx"] > 254) & (data["Day_Idx"] < 256)][["Day_Idx","Iday_High","Iday_Low"]])

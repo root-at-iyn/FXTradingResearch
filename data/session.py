@@ -162,9 +162,10 @@ class SessionTimes():
         idx = df["Idx"]
         bo = 0.0
         bo_failed = 0.0
+        lows = [df["NY_Low"], df["LDN_Low"], df["TYO_Low"]]
+        highs = [df["NY_High"], df["LDN_High"], df["TYO_High"]]
 
         # Session Low Breakout
-        lows = [df["NY_Low"], df["LDN_Low"], df["TYO_Low"]]
         for i in lows:
             if i not in self.session_low_bo and i not in self.session_low_bo_fail:
                 if self.close[idx-1] > i and self.close[idx] < i:
@@ -175,8 +176,8 @@ class SessionTimes():
                 if self.close[idx-1] < i and self.close[idx] > i:
                     self.session_low_bo_fail.add(i)
                     bo_failed = i
+
         # Session High Breakout
-        highs = [df["NY_High"], df["LDN_High"], df["TYO_High"]]
         for i in highs:
             if i not in self.session_high_bo and i not in self.session_high_bo_fail:
                 if self.close[idx-1] < i and self.close[idx] > i:
@@ -203,8 +204,27 @@ class SessionTimes():
         self.df["NY_Low"] = self.df.apply(self.new_york_low, axis=1)
         self.df["Session_BO"] = self.df.apply(self.session_breakout, axis=1)
         self.df["Session_BO_Fail"] = self.session_bo_fail
-        self.df["IB"] = self.df.apply(self.inside_bar, axis=1)
-        self.df["MBH"] = self.mbh
-        self.df["MBL"] = self.mbl
+        # self.df["IB"] = self.df.apply(self.inside_bar, axis=1)
+        # self.df["MBH"] = self.mbh
+        # self.df["MBL"] = self.mbl
 
         return self.df
+
+
+# Will need to account for 3 pippettes (0.00003) when setting limit orders, to ensure order gets filled
+# Lowest_Close / Highest_Close are often good places to take profit
+
+# Breakout Types
+    # Unconfirmed: when a level is broken but price has not closed beyond the extreme of the breakout candle
+    # Confirmed: when another candle closes beyond the breakout extreme (high/low)
+    # Reversal: when price reverses beyond the breakout candle (high/low) within the next two bars
+    # Failed: when breakout was confirmed but price reverses beyond the breakout candle (high/low)
+
+# Breakout Rules
+    # When price reverses beyond the breakout candle, use the extreme of the breakout candle as an entry
+    # e.g. price reverses a (down) breakout, use the high of the down breakout as an entry
+    # Only set limit orders to enter a breakout if the breakout is confirmed
+    # Stop can be 1 ATR_4 beyond extreme of the intraday range (high/low), or 25% of the ADR (whichever is lower)
+
+# Review
+    # 2024-05-02

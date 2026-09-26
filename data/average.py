@@ -1,5 +1,5 @@
 from pandas import DataFrame, Series
-from numpy import atan, pi
+from numpy import atan, pi, array
 
 class Average():
     """Handles calculations for price averages"""
@@ -34,17 +34,27 @@ class Average():
         self.df["BB_Lower_16_2"] = self.df["SMA16"] - (self.df["SMA16_STD"]*2)
         # Price to SMA difference as a Percentage of SMA
         self.df["Close_Pct_SMA"] = \
-            (abs(self.df["Close"] - self.df["SMA16"]) / self.df["SMA16"])
+            (abs(self.df["Close"] - self.df["SMA16"]) / self.df["SMA16"]).round(6) * 100
         self.df["High_Pct_SMA"] = \
-            (abs(self.df["High"] - self.df["SMA16"]) / self.df["SMA16"])
+            (abs(self.df["High"] - self.df["SMA16"]) / self.df["SMA16"]).round(6) * 100
         self.df["Low_Pct_SMA"] = \
-            (abs(self.df["Low"] - self.df["SMA16"]) / self.df["SMA16"])
+            (abs(self.df["Low"] - self.df["SMA16"]) / self.df["SMA16"]).round(6) * 100
         # Average True Range
         self.df["H_Prev_C_Diff"] = self.df["High"] - self.df["Close"].shift(1)
         self.df["L_Prev_C_Diff"] = self.df["Low"] - self.df["Close"].shift(1)
         self.df["True_Range"] = \
             self.df[["Range", "H_Prev_C_Diff", "L_Prev_C_Diff"]].max(axis=1)
         self.df["ATR_4"] = self.df["True_Range"].rolling(4).mean()
+        # Range over 4 periods
+        self.df["High_4"] = array(
+            [self.df["High"],self.df["High"].shift(1),
+             self.df["High"].shift(2),self.df["High"].shift(3)]
+             ).max(axis=0)
+        self.df["Low_4"] = array(
+            [self.df["Low"],self.df["Low"].shift(1),
+             self.df["Low"].shift(2),self.df["Low"].shift(3)]
+             ).min(axis=0)
+        self.df["Range_4"] = self.df["High_4"] - self.df["Low_4"]
         # # Simple Moving Average Slopes
         self.df["SMA4_Slope"] = ((self.df["SMA4"] - self.df["SMA4"].shift(1)) / 1) / self.pipsize
         self.df["SMA16_Slope"] = ((self.df["SMA16"] - self.df["SMA16"].shift(1)) / 1) / self.pipsize
@@ -60,6 +70,8 @@ class Average():
         self.df["SMA4_Deg_Avg_4"] = self.df["SMA4_Deg"].rolling(4).mean()
         self.df["SMA16_Deg_Avg_4"] = self.df["SMA16_Deg"].rolling(4).mean()
         self.df["SMA32_Deg_Avg_4"] = self.df["SMA32_Deg"].rolling(4).mean()
+
+        self.df["SMA16_Deg_Avg_16"] = self.df["SMA16_Deg"].rolling(16).mean()
 
         # Non Vectorised  
         
