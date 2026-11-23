@@ -45,6 +45,8 @@ class Average():
         self.df["True_Range"] = \
             self.df[["Range", "H_Prev_C_Diff", "L_Prev_C_Diff"]].max(axis=1)
         self.df["ATR_4"] = self.df["True_Range"].rolling(4).mean()
+        self.df["ATR_12"] = self.df["True_Range"].rolling(12).mean()
+        self.df["ATR_16"] = self.df["True_Range"].rolling(16).mean()
         # Range over 4 periods
         self.df["High_4"] = array(
             [self.df["High"],self.df["High"].shift(1),
