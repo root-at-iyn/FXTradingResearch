@@ -201,8 +201,13 @@ class Trend():
                 
             ]
         )
-        self.df["Closes_LT_SMA"] = self.df.apply(
+        self.df["C_LT_SMA16"] = self.df.apply(
             self.closes_lt_sma,
+            axis=1,
+            args=["SMA16"]
+        )
+        self.df["C_GT_SMA16"] = self.df.apply(
+            self.closes_gt_sma,
             axis=1,
             args=["SMA16"]
         )

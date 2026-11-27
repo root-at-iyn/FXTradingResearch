@@ -31,11 +31,23 @@ class SessionTimes():
         self.ny_close = 24 * self.bars_per_hr # 17:00
         self.start = 0
         self.tyo_high = 0.0
+        self.tyo_hclose = 0.0
+        self.tyo_prev_session_high = []
         self.tyo_low = 0.0
+        self.tyo_lclose = 0.0
+        self.tyo_prev_session_low = []
         self.ldn_high = 0.0
+        self.ldn_hclose = 0.0
+        self.ldn_prev_session_high = []
         self.ldn_low = 0.0
+        self.ldn_lclose = 0.0
+        self.ldn_prev_session_low = []
         self.ny_high = 0.0
+        self.ny_hclose = 0.0
+        self.ny_prev_session_high = []
         self.ny_low = 0.0
+        self.ny_lclose = 0.0
+        self.ny_prev_session_low = []
         self.mother_bar = None
         self.mb_high = None
         self.mb_low = None
@@ -55,10 +67,6 @@ class SessionTimes():
         self.trade_direction = []
         self.bo_bias = 0
         self.session_bo_bias = []
-        self.session_ubh = [] # unbroken highs
-        self.session_ubl = [] # unbroken lows
-        self.ubh_count = []
-        self.ubl_count = []
 
     def daily_sessions(self, df: Series, iday_idx: Series):
         """Return a list of daily FX sessions between 17:15 and 16:45 EST"""
@@ -76,64 +84,157 @@ class SessionTimes():
         iday_idx is calulated by (60 minutes / tf_minutes) * (fx_open_hr - tyo_open_hr)
         """
         iday_idx = int(df["Iday_Idx"])
+        prev_session_h = 0.0
+        if len(self.tyo_prev_session_high) > 0:
+            prev_session_h = self.tyo_prev_session_high[-1]
         if iday_idx == self.tyo_open:
+            prev_session_h = self.tyo_high # save previous session high
             self.tyo_high = 0.0
         if iday_idx >= self.tyo_open and iday_idx < self.ldn_open:
             if df["High"] > self.tyo_high:
                 self.tyo_high = df["High"]
+        self.tyo_prev_session_high.append(prev_session_h)
         return self.tyo_high
+
+    def tokyo_hclose(self, df: Series):
+        """Returns Tokyo Session Highest Close (Pre-London Open)
+        """
+        iday_idx = int(df["Iday_Idx"])
+        if iday_idx == self.tyo_open:
+            self.tyo_hclose = 0.0
+        if iday_idx >= self.tyo_open and iday_idx < self.ldn_open:
+            if df["Close"] > self.tyo_hclose:
+                self.tyo_hclose = df["Close"]
+        return self.tyo_hclose
 
     def tokyo_low(self, df: Series):
         """Returns Tokyo Session Low (Pre-London Open)"""
         iday_idx = int(df["Iday_Idx"])
+        prev_session_l = 99999.0
+        if len(self.tyo_prev_session_low) > 0:
+            prev_session_l = self.tyo_prev_session_low[-1]
         if iday_idx == self.tyo_open:
+            prev_session_l = self.tyo_low
             self.tyo_low = 99999.0
         if iday_idx >= self.tyo_open and iday_idx < self.ldn_open:
             if df["Low"] < self.tyo_low:
                 self.tyo_low = df["Low"]
+        self.tyo_prev_session_low.append(prev_session_l)
         return self.tyo_low
+
+    def tokyo_lclose(self, df: Series):
+        """Returns Tokyo Session Lowest Close (Pre-London Open)"""
+        iday_idx = int(df["Iday_Idx"])
+        if iday_idx == self.tyo_open:
+            self.tyo_lclose = 99999.0
+        if iday_idx >= self.tyo_open and iday_idx < self.ldn_open:
+            if df["Close"] < self.tyo_lclose:
+                self.tyo_lclose = df["Close"]
+        return self.tyo_lclose
 
     def london_high(self, df: Series):
         """Returns London Session High (Pre-New-York Open)
         """
         iday_idx = int(df["Iday_Idx"])
+        prev_session_h = 0.0 
+        if len(self.ldn_prev_session_high) > 0:
+            prev_session_h = self.ldn_prev_session_high[-1]
         if iday_idx == self.ldn_open:
+            prev_session_h = self.ldn_high
             self.ldn_high = 0.0
         if iday_idx >= self.ldn_open and iday_idx < self.ny_open:
             if df["High"] > self.ldn_high:
                 self.ldn_high = df["High"]
+        self.ldn_prev_session_high.append(prev_session_h)
         return self.ldn_high
+
+    def london_hclose(self, df: Series):
+        """Returns London Session High (Pre-New-York Open)
+        """
+        iday_idx = int(df["Iday_Idx"])
+        if iday_idx == self.ldn_open:
+            self.ldn_hclose = 0.0
+        if iday_idx >= self.ldn_open and iday_idx < self.ny_open:
+            if df["Close"] > self.ldn_hclose:
+                self.ldn_hclose = df["Close"]
+        return self.ldn_hclose
 
     def london_low(self, df: Series):
         """Returns London Session Low (Pre-New-York Open)"""
         iday_idx = int(df["Iday_Idx"])
+        prev_session_l = 99999.0
+        if len(self.ldn_prev_session_low) > 0:
+            prev_session_l = self.ldn_prev_session_low[-1]
         if iday_idx == self.ldn_open:
+            prev_session_l = self.ldn_low
             self.ldn_low = 99999.0
         if iday_idx >= self.ldn_open and iday_idx < self.ny_open:
             if df["Low"] < self.ldn_low:
                 self.ldn_low = df["Low"]
+        self.ldn_prev_session_low.append(prev_session_l)
         return self.ldn_low
+
+    def london_lclose(self, df: Series):
+        """Returns London Session Lowest Close (Pre-New-York Open)"""
+        iday_idx = int(df["Iday_Idx"])
+        if iday_idx == self.ldn_open:
+            self.ldn_lclose = 99999.0
+        if iday_idx >= self.ldn_open and iday_idx < self.ny_open:
+            if df["Close"] < self.ldn_lclose:
+                self.ldn_lclose = df["Close"]
+        return self.ldn_lclose
 
     def new_york_high(self, df: Series):
         """Returns New York Session High (Pre-FX-Close)
         """
         iday_idx = int(df["Iday_Idx"])
+        prev_session_h = 0.0
+        if len(self.ny_prev_session_high) > 0:
+            prev_session_h = self.ny_prev_session_high[-1]
         if iday_idx == self.ny_open:
+            prev_session_h = self.ny_high
             self.ny_high = 0.0
         if iday_idx >= self.ny_open and iday_idx < self.ny_close:
             if df["High"] > self.ny_high:
                 self.ny_high = df["High"]
+        self.ny_prev_session_high.append(prev_session_h)
         return self.ny_high
+
+    def new_york_hclose(self, df: Series):
+        """Returns New York Session Highest Close (Pre-FX-Close)
+        """
+        iday_idx = int(df["Iday_Idx"])
+        if iday_idx == self.ny_open:
+            self.ny_hclose = 0.0
+        if iday_idx >= self.ny_open and iday_idx < self.ny_close:
+            if df["Close"] > self.ny_hclose:
+                self.ny_hclose = df["Close"]
+        return self.ny_hclose
 
     def new_york_low(self, df: Series):
         """Returns New York Session Low (Pre-FX-Close)"""
         iday_idx = int(df["Iday_Idx"])
+        prev_session_l = 99999.0
+        if len(self.ny_prev_session_low) > 0:
+            prev_session_l = self.ny_prev_session_low[-1]
         if iday_idx == self.ny_open:
+            prev_session_l = self.ny_low
             self.ny_low = 99999.0
         if iday_idx >= self.ny_open and iday_idx < self.ny_close:
             if df["Low"] < self.ny_low:
                 self.ny_low = df["Low"]
+        self.ny_prev_session_low.append(prev_session_l)
         return self.ny_low
+
+    def new_york_lclose(self, df: Series):
+        """Returns New York Session Lowest Close (Pre-FX-Close)"""
+        iday_idx = int(df["Iday_Idx"])
+        if iday_idx == self.ny_open:
+            self.ny_lclose = 99999.0
+        if iday_idx >= self.ny_open and iday_idx < self.ny_close:
+            if df["Close"] < self.ny_close:
+                self.ny_lclose = df["Close"]
+        return self.ny_lclose
 
     def inside_bar(
             self, 
@@ -178,22 +279,11 @@ class SessionTimes():
         bo_counter = 0.0
         bo_counter_exit = 0.0
         direction = 0
-        lows = [df["NY_Low"], df["LDN_Low"], df["TYO_Low"]]
-        highs = [df["NY_High"], df["LDN_High"], df["TYO_High"]]
+        lows = [df["NY_Low"], df["LDN_Low"], df["TYO_Low"], df["Yday_Low"]]
+        highs = [df["NY_High"], df["LDN_High"], df["TYO_High"], df["Yday_High"]]
 
         if df["Iday_Idx"] == 1:
             self.bo_bias = 0
-            low = min(lows)
-            high = max(highs)
-            if low not in self.session_low_bo \
-            and low not in self.session_ubl:
-                self.session_ubl.append(low)
-            if high not in self.session_high_bo \
-            and high not in self.session_ubh:
-                self.session_ubh.append(high)
-        
-        lows.extend(self.session_ubl)
-        highs.extend(self.session_ubh)
 
         # Session Low Breakout
         for i in lows:
@@ -205,8 +295,6 @@ class SessionTimes():
                     bo_exit = self.high[idx]
                     direction = -1
                     self.bo_bias += -1
-                    if i in self.session_ubl:
-                        self.session_ubl.remove(i)
                         
         for i in range(len(self.session_low_bo_exit)):
             if self.session_low_bo[i] not in self.session_low_bo_fail:
@@ -230,8 +318,7 @@ class SessionTimes():
                     bo_exit = self.low[idx]
                     direction = 1
                     self.bo_bias += 1
-                    if i in self.session_ubh:
-                        self.session_ubh.remove(i)
+
         for i in range(len(self.session_high_bo_exit)):
             if self.session_high_bo[i] not in self.session_high_bo_fail:
                 if self.close[idx-1] > self.session_high_bo_exit[i] \
@@ -248,8 +335,7 @@ class SessionTimes():
         self.session_bo_counter_exit.append(bo_counter_exit)
         self.trade_direction.append(direction)
         self.session_bo_bias.append(self.bo_bias)
-        self.ubh_count.append(len(self.session_ubh))
-        self.ubl_count.append(len(self.session_ubl)) 
+
         return bo
 
 
@@ -257,11 +343,17 @@ class SessionTimes():
         """Apply session related features to the dataframe using pandas apply"""
         # self.df.apply(self.daily_sessions, axis=1, args=[self.df["Iday_Idx"].to_numpy()])
         self.df["TYO_High"] = self.df.apply(self.tokyo_high, axis=1)
+        self.df["TYO_HClose"] = self.df.apply(self.tokyo_hclose, axis=1)
         self.df["TYO_Low"] = self.df.apply(self.tokyo_low, axis=1)
+        self.df["TYO_LClose"] = self.df.apply(self.tokyo_lclose, axis=1)
         self.df["LDN_High"] = self.df.apply(self.london_high, axis=1)
+        self.df["LDN_HClose"] = self.df.apply(self.london_hclose, axis=1)
         self.df["LDN_Low"] = self.df.apply(self.london_low, axis=1)
+        self.df["LDN_LClose"] = self.df.apply(self.london_lclose, axis=1)
         self.df["NY_High"] = self.df.apply(self.new_york_high, axis=1)
+        self.df["NY_HClose"] = self.df.apply(self.new_york_hclose, axis=1)
         self.df["NY_Low"] = self.df.apply(self.new_york_low, axis=1)
+        self.df["NY_LClose"] = self.df.apply(self.new_york_lclose, axis=1)
         self.df["Session_BO"] = self.df.apply(self.session_breakout, axis=1)
         self.df["BO_Exit"] = self.session_bo_exit
         self.df["BO_Fail"] = self.session_bo_fail
@@ -269,7 +361,12 @@ class SessionTimes():
         self.df["BO_Counter"] = self.session_bo_counter
         self.df["BO_Counter_Exit"] = self.session_bo_counter_exit
         self.df["BO_Bias"] = self.session_bo_bias
-
+        self.df["TYO_PS_High"] = self.tyo_prev_session_high
+        self.df["TYO_PS_Low"] = self.tyo_prev_session_low
+        self.df["LDN_PS_High"] = self.ldn_prev_session_high
+        self.df["LDN_PS_Low"] = self.ldn_prev_session_low
+        self.df["NY_PS_High"] = self.ny_prev_session_high
+        self.df["NY_PS_Low"] = self.ny_prev_session_low
 
         self.df["PB_Up"] = 0 # Pin Bar Up
         self.df.loc[(self.df["Open_Pct_High"] < 0.50) &
@@ -329,25 +426,62 @@ class SessionTimes():
             (self.df["Close"] < self.df["TYO_High"]) &
             (self.df["High"] >= self.df["Iday_High"]) &
             (self.df["Iday_High"].shift(1) == self.df["TYO_High"]) &
-            # ((self.df["H_Rej_1"] == 1) | (self.df["H_Rej_2"] == 1)) &
             (self.df["Iday_Idx"] >= self.ldn_open) &
             (self.df["Iday_Idx"] < self.ldn_open + 36), "TYO_H_Rej"
         ] = 1
 
-        self.df["WRU"] = 0 # Wide Range Up
+        self.df["Session_H"] = 0
         self.df.loc[
-            (self.df["Close"] > self.df["High"].shift(1)) &
-            (self.df["Close"] > self.df["High"].shift(2)) &
-            (self.df["Close"] > self.df["High"].shift(3)) &
+            (
+                (self.df["High"] == self.df["TYO_High"]) |
+                (self.df["High"] == self.df["LDN_High"]) |
+                (self.df["High"] == self.df["NY_High"])
+            ), "Session_H"
+        ] = 1
+
+        self.df["Session_L"] = 0
+        self.df.loc[
+            (
+                (self.df["Low"] == self.df["TYO_Low"]) |
+                (self.df["Low"] == self.df["LDN_Low"]) |
+                (self.df["Low"] == self.df["NY_Low"])
+            ), "Session_L"
+        ] = 1
+
+        self.df["Session_HC"] = 0
+        self.df.loc[
+            (
+                (self.df["Close"] == self.df["TYO_HClose"]) |
+                (self.df["Close"] == self.df["LDN_HClose"]) |
+                (self.df["Close"] == self.df["NY_HClose"])
+            ), "Session_HC"
+        ] = 1
+
+        self.df["Range_GT_3"] = 0 # Range greater than last 3 bars
+        self.df.loc[
             (self.df["Range"] > self.df["Range"].shift(1)) &
             (self.df["Range"] > self.df["Range"].shift(2)) &
-            (self.df["Range"] > self.df["Range"].shift(3)), "WRU"
+            (self.df["Range"] > self.df["Range"].shift(3)), "Range_GT_3"
+        ] = 1
+        
+        self.df["Body_NX_LB"] = 0 # Body N times last 3 bars
+        self.df.loc[
+            (self.df["Body"] > self.df["Body"].shift(1) * 2) &
+            (self.df["Body"] > self.df["Body"].shift(2) * 2) &
+            (self.df["Body"] > self.df["Body"].shift(3) * 2), "Body_NX_LB"
+        ] = 1
+
+        self.df["WRU"] = 0 # Wide Range Up
+        self.df.loc[
+            (self.df["Range"] > self.df["ATR_12"] * 1.5) &
+            (self.df["Open_Pct_High"] > 0.75) &
+            (self.df["Close_Pct_High"] < 0.25), "WRU"
             ] = 1
         self.df["WRD"] = 0 # Wide Range Down
         self.df.loc[
-            (self.df["Close"] < self.df["Low"].shift(1)) &
-            (self.df["Close"] < self.df["Low"].shift(2)) &
-            (self.df["Close"] < self.df["Low"].shift(3)) &
+            (self.df["Close"] < self.df["Close"].shift(1)) &
+            (self.df["Close"] < self.df["Close"].shift(2)) &
+            (self.df["Close"] < self.df["Close"].shift(3)) &
             (self.df["Range"] > self.df["Range"].shift(1)) &
             (self.df["Range"] > self.df["Range"].shift(2)) &
             (self.df["Range"] > self.df["Range"].shift(3)), "WRD"
@@ -356,14 +490,100 @@ class SessionTimes():
         self.df["WRR_D1"] = 0 # Wide Range Reversal Down 1 (Reverses in 1 bar)
         self.df.loc[
             (self.df["WRU"].shift(1) == 1) &
-            (self.df["Close"] < self.df["Low"].shift(1)), "WRR_D1"
+            (self.df["Close"] < self.df["Low"].shift(1)) &
+            (self.df["Session_H"].shift(1) == 1), "WRR_D1"
         ] = 1
 
-        self.df["WRR_U1"] = 0 # Wide Range Reversal Down 1 (Reverses in 1 bar)
+        self.df["WRR_D2"] = 0 # Wide Range Reversal Down 2 (Reverses in 2 bar)
+        self.df.loc[
+            (self.df["WRU"].shift(2) == 1) &
+            (self.df["Close"].shift(1) > self.df["Low"].shift(2)) &
+            (self.df["Close"].shift(1) < self.df["High"].shift(2)) &
+            (self.df["Close"] < self.df["Low"].shift(2)) &
+            (self.df["Session_H"].shift(2) == 1), "WRR_D2"
+        ] = 1
+
+        self.df["WRR_D3"] = 0 # Wide Range Reversal Down 3 (Reverses in 3 bar)
+        self.df.loc[
+            (self.df["WRU"].shift(3) == 1) &
+            (self.df["Close"].shift(2) > self.df["Low"].shift(3)) &
+            (self.df["Close"].shift(2) < self.df["High"].shift(3)) &
+            (self.df["Close"].shift(1) > self.df["Low"].shift(3)) &
+            (self.df["Close"].shift(1) < self.df["High"].shift(3)) &
+            (self.df["Close"] < self.df["Low"].shift(3)) &
+            (self.df["Session_H"].shift(3) == 1), "WRR_D3"
+        ] = 1
+
+        self.df["WRR_D4"] = 0 # Wide Range Reversal Down 4 (Reverses in 4 bar)
+        self.df.loc[
+            (self.df["WRU"].shift(4) == 1) &
+            (self.df["Close"].shift(3) > self.df["Low"].shift(4)) &
+            (self.df["Close"].shift(3) < self.df["High"].shift(4)) &
+            (self.df["Close"].shift(2) > self.df["Low"].shift(4)) &
+            (self.df["Close"].shift(2) < self.df["High"].shift(4)) &
+            (self.df["Close"].shift(1) > self.df["Low"].shift(4)) &
+            (self.df["Close"].shift(1) < self.df["High"].shift(4)) &
+            (self.df["Close"] < self.df["Low"].shift(4)) &
+            (self.df["Session_H"].shift(4) == 1), "WRR_D4"
+        ] = 1
+
+        self.df["HAM"] = 0 # Hammer
+        self.df.loc[
+            (self.df["Open_Pct_High"] < 0.25) &
+            (self.df["Close_Pct_High"] > 0.25) &
+            (self.df["Close_Pct_High"] < 0.50)
+            , "HAM"] = 1
+        
+        self.df["IHAM"] = 0 # Inverted Hammer
+        self.df.loc[
+            (self.df["Open_Pct_High"] > 0.75) &
+            (self.df["Close_Pct_High"] < 0.75) &
+            (self.df["Close_Pct_High"] > 0.50)
+            , "IHAM"] = 1
+        
+        self.df["ENG_HAM"] = 0 # Engulfed Hammer
+        self.df.loc[
+            (self.df["HAM"].shift(1) == 1) &
+            (self.df["Close_Pct_High"] < 0.25) &
+            (self.df["Low"] > self.df["Low"].shift(1)) &
+            (self.df["Body"] > self.df["Body"].shift(1) * 1.75) &
+            (self.df["Session_L"].shift(1) == 1)
+        , "ENG_HAM"] = 1
+
+        self.df["ENG_IHAM"] = 0 # Engulfed Inverted Hammer
+        self.df.loc[
+            (self.df["IHAM"].shift(1) == 1) &
+            (self.df["Close_Pct_High"] > 0.75) &
+            (self.df["High"] < self.df["High"].shift(1)) &
+            (self.df["Body"] > self.df["Body"].shift(1) * 1.75) &
+            (self.df["Session_H"].shift(1) == 1)
+        , "ENG_IHAM"] = 1
+
+        self.df["WRR_U1"] = 0 # Wide Range Reversal Up 1 (Reverses in 1 bar)
         self.df.loc[
             (self.df["WRD"].shift(1) == 1) &
             (self.df["Close"] > self.df["High"].shift(1)), "WRR_U1"
         ] = 1
+
+        self.df["FED"] = 0 # Full Engulf Down
+        self.df.loc[
+            (self.df["Close_Pct_High"].shift(1) < 0.34) &
+            (self.df["High"] > self.df["High"].shift(1)) &
+            (self.df["Low"] < self.df["Low"].shift(1)) &
+            (self.df["Close"] < self.df["High"].shift(1) - self.df["Range"].shift(1) * 0.80) &
+            (self.df["Close_Pct_High"] > 0.75) &
+            (self.df["Session_H"] == 1)
+        , "FED"] = 1
+
+        self.df["FEU"] = 0 # Full Engulf Up
+        self.df.loc[
+            (self.df["Close_Pct_High"].shift(1) < 0.66) &
+            (self.df["High"] > self.df["High"].shift(1)) &
+            (self.df["Low"] < self.df["Low"].shift(1)) &
+            (self.df["Close"] > self.df["Low"].shift(1) + self.df["Range"].shift(1) * 0.80) &
+            (self.df["Close_Pct_High"] < 0.25) &
+            (self.df["Session_L"] == 1)
+        , "FEU"] = 1
 
         # self.df["IB"] = self.df.apply(self.inside_bar, axis=1)
         # self.df["MBH"] = self.mbh
