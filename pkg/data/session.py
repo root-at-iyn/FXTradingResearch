@@ -368,26 +368,6 @@ class SessionTimes():
         self.df["NY_PS_High"] = self.ny_prev_session_high
         self.df["NY_PS_Low"] = self.ny_prev_session_low
 
-        self.df["PB_Up"] = 0 # Pin Bar Up
-        self.df.loc[(self.df["Open_Pct_High"] < 0.50) &
-                    (self.df["Close_Pct_High"] < 0.34), "PB_Up"] = 1
-        self.df["ILR_0"] = 0
-        self.df.loc[
-            (self.df["PB_Up"] == 1) & 
-            (self.df["Iday_Low"] < self.df["Iday_Low"].shift(1)) &
-            (self.df["Close"] > self.df["Iday_Low"].shift(1)) &
-            (self.df["Iday_Idx"] > 35) & (self.df["Iday_Idx"] < 88), "ILR_0"
-            ] = 1
-        
-        self.df["ILR_1"] = 0
-        self.df.loc[
-            (self.df["Iday_LClose"].shift(1) < self.df["Iday_LClose"].shift(2)) &
-            (self.df["Close"] > (self.df["Range"].shift(1) * 0.80) \
-             + self.df["Low"].shift(1)) &
-             (self.df["Close_Pct_High"] < 0.15) &
-             (self.df["Iday_Idx"] > 31) &
-             (self.df["Iday_Idx"] < 88), "ILR_1"
-            ] = 1
         
         self.df["DChannel"] = 0 # descending channel
         self.df.loc[
@@ -400,35 +380,6 @@ class SessionTimes():
             (self.df["Close"].shift(1) < self.df["Close"].shift(2)) &
             (self.df["Close_Pct_High"].shift(1) < 0.50), "DChannel"
             ] = 1
-
-        self.df["H_Rej"] = 0 # High Rejection
-        self.df.loc[(self.df["UWick"] > self.df["Range"] * 0.5), "H_Rej"] = 1
-        self.df["H_Rej_1"] = 0
-        self.df.loc[
-            (self.df["H_Rej"] == 1) &
-            (self.df["Open_Pct_High"] > 0.5) &
-            (self.df["Open_Pct_High"] < 0.75) &
-            (self.df["Close_Pct_High"] > 0.80), "H_Rej_1"
-            ] = 1
-        self.df["H_Rej_2"] = 0
-        self.df.loc[
-            (self.df["H_Rej"] == 1) &
-            (self.df["Open_Pct_High"] > 0.9) &
-            (self.df["Close_Pct_High"] < 0.75), "H_Rej_2"
-            ] = 1
-        
-        self.df["L_Rej"] = 0 # Low Rejection
-        self.df.loc[(self.df["LWick"] > self.df["Range"] * 0.5), "L_Rej"] = 1
-
-        self.df["TYO_H_Rej"] = 0 
-        self.df.loc[
-            (self.df["High"] > self.df["TYO_High"]) &
-            (self.df["Close"] < self.df["TYO_High"]) &
-            (self.df["High"] >= self.df["Iday_High"]) &
-            (self.df["Iday_High"].shift(1) == self.df["TYO_High"]) &
-            (self.df["Iday_Idx"] >= self.ldn_open) &
-            (self.df["Iday_Idx"] < self.ldn_open + 36), "TYO_H_Rej"
-        ] = 1
 
         self.df["Session_H"] = 0
         self.df.loc[
@@ -456,6 +407,218 @@ class SessionTimes():
                 (self.df["Close"] == self.df["NY_HClose"])
             ), "Session_HC"
         ] = 1
+
+        self.df["R_REJ"] = 0 # Rejection at Key Resistance Levels 
+        self.df.loc[
+            (
+                # Reject Previous Session Highs
+                (
+                    (self.df["High"] > self.df["TYO_PS_High"]) & 
+                    (
+                        (self.df["Open"] < self.df["TYO_PS_High"]) | 
+                        (self.df["Open"].shift(1) < self.df["TYO_PS_High"])
+                    ) & 
+                    (self.df["Close"] < self.df["TYO_PS_High"])
+                ) |
+                (
+                    (self.df["High"] > self.df["LDN_PS_High"]) & 
+                    (
+                     (self.df["Open"] < self.df["LDN_PS_High"]) | 
+                     (self.df["Open"].shift(1) < self.df["LDN_PS_High"])
+                    ) &
+                    (self.df["Close"] < self.df["LDN_PS_High"])
+                ) |
+                (
+                    (self.df["High"] > self.df["NY_PS_High"]) & 
+                    (
+                        (self.df["Open"] < self.df["NY_PS_High"]) | 
+                        (self.df["Open"].shift(1) < self.df["NY_PS_High"])
+                    ) &
+                    (self.df["Close"] < self.df["NY_PS_High"])
+                ) |
+                # Reject Previous Session Lows
+                (
+                    (self.df["High"] > self.df["TYO_PS_Low"]) & 
+                    (
+                        (self.df["Open"] < self.df["TYO_PS_Low"]) | 
+                        (self.df["Open"].shift(1) < self.df["TYO_PS_Low"])
+                    ) &
+                    (self.df["Close"] < self.df["TYO_PS_Low"])
+                ) |
+                (
+                    (self.df["High"] > self.df["LDN_PS_Low"]) & 
+                    (
+                        (self.df["Open"] < self.df["LDN_PS_Low"]) | 
+                        (self.df["Open"].shift(1) < self.df["LDN_PS_Low"])
+                    ) &
+                    (self.df["Close"] < self.df["LDN_PS_Low"])
+                ) |
+                (
+                    (self.df["High"] > self.df["NY_PS_Low"]) &
+                    (
+                        (self.df["Open"] < self.df["NY_PS_Low"]) | 
+                        (self.df["Open"].shift(1) < self.df["NY_PS_Low"])
+                    ) &
+                    (self.df["Close"] < self.df["NY_PS_Low"])
+                ) |
+                 # Reject Current Session Highs
+                (
+                    (self.df["High"] > self.df["TYO_High"]) &
+                    (
+                        (self.df["Open"] < self.df["TYO_High"]) | 
+                        (self.df["Open"].shift(1) < self.df["TYO_High"])
+                    ) &
+                    (self.df["Close"] < self.df["TYO_High"])
+                 ) |
+                (
+                    (self.df["High"] > self.df["LDN_High"]) & 
+                    (
+                        (self.df["Open"] < self.df["LDN_High"]) | 
+                        (self.df["Open"].shift(1) < self.df["LDN_High"])
+                    ) &
+                    (self.df["Close"] < self.df["LDN_High"])
+                ) |
+                (
+                    (self.df["High"] > self.df["NY_High"]) & 
+                    (
+                        (self.df["Open"] < self.df["NY_High"]) | 
+                        (self.df["Open"].shift(1) < self.df["NY_High"])
+                    ) &
+                    (self.df["Close"] < self.df["NY_High"])
+                ) |
+                # Reject Current Session Lows
+                (
+                    (self.df["High"] > self.df["TYO_Low"]) & 
+                    (
+                        (self.df["Open"] < self.df["TYO_Low"]) | 
+                        (self.df["Open"].shift(1) < self.df["TYO_Low"])
+                    ) &
+                    (self.df["Close"] < self.df["TYO_Low"])
+                ) |
+                (
+                    (self.df["High"] > self.df["LDN_Low"]) & 
+                    (
+                        (self.df["Open"] < self.df["LDN_Low"]) | 
+                        (self.df["Open"].shift(1) < self.df["LDN_Low"])
+                    ) &
+                    (self.df["Close"] < self.df["LDN_Low"])
+                ) |
+                (
+                    (self.df["High"] > self.df["NY_Low"]) & 
+                    (
+                        (self.df["Open"] < self.df["NY_Low"]) | 
+                        (self.df["Open"].shift(1) < self.df["NY_Low"])
+                    ) &
+                    (self.df["Close"] < self.df["NY_Low"])
+                )
+            )
+        , "R_REJ"] = 1
+
+        self.df["S_REJ"] = 0 # Rejection at Key Support Levels
+        self.df.loc[
+            (
+                # Reject Previous Session Lows
+                (
+                    (self.df["Low"] < self.df["TYO_PS_Low"]) & 
+                    (
+                        (self.df["Open"] > self.df["TYO_PS_Low"]) | 
+                        (self.df["Open"].shift(1) > self.df["TYO_PS_Low"])
+                    ) &
+                    (self.df["Close"] > self.df["TYO_PS_Low"])
+                ) |
+                (
+                    (self.df["Low"] < self.df["LDN_PS_Low"]) & 
+                    (
+                        (self.df["Open"] > self.df["LDN_PS_Low"]) | 
+                        (self.df["Open"].shift(1) > self.df["LDN_PS_Low"])
+                    ) &
+                    (self.df["Close"] > self.df["LDN_PS_Low"])
+                ) |
+                (
+                    (self.df["Low"] < self.df["NY_PS_Low"]) &  
+                    (
+                        (self.df["Open"] > self.df["NY_PS_Low"]) | 
+                        (self.df["Open"].shift(1) > self.df["NY_PS_Low"])
+                    ) &
+                    (self.df["Close"] > self.df["NY_PS_Low"])
+                ) |
+                 # Reject Previous Session Highs
+                (
+                    (self.df["Low"] < self.df["TYO_PS_High"]) & 
+                    (
+                        (self.df["Open"] > self.df["TYO_PS_High"]) | 
+                        (self.df["Open"].shift(1) > self.df["TYO_PS_High"])
+                    ) &
+                    (self.df["Close"] > self.df["TYO_PS_High"])
+                ) |
+                (
+                    (self.df["Low"] < self.df["LDN_PS_High"]) & 
+                    (
+                        (self.df["Open"] > self.df["LDN_PS_High"]) | 
+                        (self.df["Open"].shift(1) > self.df["LDN_PS_High"])
+                    ) &
+                    (self.df["Close"] > self.df["LDN_PS_High"])
+                ) |
+                (
+                    (self.df["Low"] < self.df["NY_PS_High"]) & 
+                    (
+                        (self.df["Open"] > self.df["NY_PS_High"]) | 
+                        (self.df["Open"].shift(1) > self.df["NY_PS_High"])
+                    ) &
+                    (self.df["Close"] > self.df["NY_PS_High"])
+                ) |
+                 # Reject Current Session Lows 
+                (
+                    (self.df["Low"] < self.df["TYO_Low"]) & 
+                    (
+                        (self.df["Open"] > self.df["TYO_Low"]) | 
+                        (self.df["Open"].shift(1) > self.df["TYO_Low"])
+                    ) &
+                    (self.df["Close"] > self.df["TYO_Low"])
+                ) |
+                (
+                    (self.df["Low"] < self.df["LDN_Low"]) & 
+                    (
+                        (self.df["Open"] > self.df["LDN_Low"]) | 
+                        (self.df["Open"].shift(1) > self.df["LDN_Low"])
+                    ) &
+                    (self.df["Close"] > self.df["LDN_Low"])
+                ) |
+                (
+                    (self.df["Low"] < self.df["NY_Low"]) &  
+                    (
+                        (self.df["Open"] > self.df["NY_Low"]) | 
+                        (self.df["Open"].shift(1) > self.df["NY_Low"])
+                    ) &
+                    (self.df["Close"] > self.df["NY_Low"])
+                ) |
+                 # Reject Current Session Highs        
+                (
+                    (self.df["Low"] < self.df["TYO_High"]) & 
+                    (
+                        (self.df["Open"] > self.df["TYO_High"]) | 
+                        (self.df["Open"].shift(1) > self.df["TYO_High"])
+                    ) &
+                    (self.df["Close"] > self.df["TYO_High"])
+                ) |
+                (
+                    (self.df["Low"] < self.df["LDN_High"]) & 
+                    (
+                        (self.df["Open"] > self.df["LDN_High"]) | 
+                        (self.df["Open"].shift(1) > self.df["LDN_High"])
+                    ) &
+                    (self.df["Close"] > self.df["LDN_High"])
+                ) |
+                (
+                    (self.df["Low"] < self.df["NY_High"]) & 
+                    (
+                        (self.df["Open"] > self.df["NY_High"]) | 
+                        (self.df["Open"].shift(1) > self.df["NY_High"])
+                    ) &
+                    (self.df["Close"] > self.df["NY_High"])
+                )
+            )
+        , "S_REJ"] = 1
 
         self.df["Range_GT_3"] = 0 # Range greater than last 3 bars
         self.df.loc[
@@ -567,23 +730,44 @@ class SessionTimes():
 
         self.df["FED"] = 0 # Full Engulf Down
         self.df.loc[
-            (self.df["Close_Pct_High"].shift(1) < 0.34) &
             (self.df["High"] > self.df["High"].shift(1)) &
-            (self.df["Low"] < self.df["Low"].shift(1)) &
-            (self.df["Close"] < self.df["High"].shift(1) - self.df["Range"].shift(1) * 0.80) &
-            (self.df["Close_Pct_High"] > 0.75) &
+            (self.df["Close"] < self.df["Open"].shift(1)) &
+            (self.df["Close"] < self.df["Close"].shift(1)) &
+            (self.df["Close"] < self.df["High"].shift(1) - self.df["Range"].shift(1) * 0.75) &
+            (self.df["Close_Pct_High"] > 0.80) &
             (self.df["Session_H"] == 1)
         , "FED"] = 1
 
         self.df["FEU"] = 0 # Full Engulf Up
         self.df.loc[
-            (self.df["Close_Pct_High"].shift(1) < 0.66) &
-            (self.df["High"] > self.df["High"].shift(1)) &
             (self.df["Low"] < self.df["Low"].shift(1)) &
-            (self.df["Close"] > self.df["Low"].shift(1) + self.df["Range"].shift(1) * 0.80) &
-            (self.df["Close_Pct_High"] < 0.25) &
+            (self.df["Close"] > self.df["Open"].shift(1)) &
+            (self.df["Close"] > self.df["Close"].shift(1)) &
+            (self.df["Close"] > self.df["Low"].shift(1) + self.df["Range"].shift(1) * 0.75) &
+            (self.df["Close_Pct_High"] < 0.20) &
             (self.df["Session_L"] == 1)
         , "FEU"] = 1
+
+        self.df["XS_Range"] = 0
+        self.df.loc[
+            (self.df["Iday_Idx"] == self.ldn_open) &
+            (self.df["TYO_High"] - self.df["TYO_Low"] < 0.0025) &
+            (self.df["Close"] > self.df["TYO_Low"]) &
+            (self.df["Close"] < self.df["TYO_High"])
+            , "XS_Range"] = 1
+        
+        self.df["REJ_H"] = 0 # Rejection of High
+        self.df.loc[
+            (self.df["R_REJ"] == 1) &
+            (self.df["Session_H"] == 1)
+        , "REJ_H"] = 1
+
+        self.df["REJ_L"] = 0 # Rejection of Low
+        self.df.loc[
+            (self.df["S_REJ"] == 1) &
+            (self.df["Session_L"] == 1)
+        , "REJ_L"] = 1
+
 
         # self.df["IB"] = self.df.apply(self.inside_bar, axis=1)
         # self.df["MBH"] = self.mbh

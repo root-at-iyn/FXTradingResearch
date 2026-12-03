@@ -56,7 +56,7 @@ if __name__ == '__main__':
     # print(data.query("(Iday_Idx == 36 or Iday_Idx == 56) and BS_SMA_CHG >= 24")[["SMA_CC", "SMA16_Deg", "BS_SMA_CHG", "High_LT_SMA", "Low_GT_SMA"]].tail(100))
     # "ILR_0 == 1 or ILR_1 == 1"
     # "Iday_Idx == 56 and Iday_Range < (ADR_14 * 0.5)""
-    print(data.query("FEU > 0 ")[["Close_Pct_High", "FEU", "ATR_12", "Range","TYO_High", "TYO_Low", "LDN_High", "LDN_Low","NY_High","NY_Low"]].head(100))
+    print(data.query("REJ_H > 0 or REJ_L > 0")[["Close_Pct_High", "R_REJ", "S_REJ", "ATR_12", "Range","TYO_High", "TYO_Low", "LDN_High", "LDN_Low","NY_High","NY_Low"]].head(100))
     # print(data["2025-03-20 17:15:00-04:00":"2025-03-21 16:45:00-04:00"][["Close_Pct_DHigh", "ENG_HAM", "ENG_IHAM", "ATR_12", "Range", "Close_Pct_High"]].head(100))
     print(f"Execution Time: {end_time - start_time}")
     # print(data.loc[(data["Day_Idx"] > 254) & (data["Day_Idx"] < 256)][["Day_Idx","Iday_High","Iday_Low"]])
