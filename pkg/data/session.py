@@ -629,32 +629,34 @@ class SessionTimes():
         
         self.df["Body_NX_LB"] = 0 # Body N times last 3 bars
         self.df.loc[
-            (self.df["Body"] > self.df["Body"].shift(1) * 2) &
-            (self.df["Body"] > self.df["Body"].shift(2) * 2) &
-            (self.df["Body"] > self.df["Body"].shift(3) * 2), "Body_NX_LB"
+            (self.df["Body"] > self.df["Body"].shift(1) * 3) &
+            (self.df["Body"] > self.df["Body"].shift(2) * 3) &
+            (self.df["Body"] > self.df["Body"].shift(3) * 3), "Body_NX_LB"
         ] = 1
 
         self.df["WRU"] = 0 # Wide Range Up
         self.df.loc[
-            (self.df["Range"] > self.df["ATR_12"] * 1.5) &
-            (self.df["Open_Pct_High"] > 0.75) &
-            (self.df["Close_Pct_High"] < 0.25), "WRU"
+            (self.df["Range"] > self.df["ATR_12"] * 1.33) &
+            (self.df["Body_NX_LB"] == 1) &
+            (self.df["Range"] > self.df["Range"].shift(1) * 2) &
+            (self.df["Open_Pct_High"] > 0.80) 
+            # (self.df["Close_Pct_High"] < 0.20)
+            , "WRU"
             ] = 1
         self.df["WRD"] = 0 # Wide Range Down
         self.df.loc[
-            (self.df["Close"] < self.df["Close"].shift(1)) &
-            (self.df["Close"] < self.df["Close"].shift(2)) &
-            (self.df["Close"] < self.df["Close"].shift(3)) &
-            (self.df["Range"] > self.df["Range"].shift(1)) &
-            (self.df["Range"] > self.df["Range"].shift(2)) &
-            (self.df["Range"] > self.df["Range"].shift(3)), "WRD"
+            # (self.df["Range"] > self.df["ATR_12"] * 1.33) &
+            (self.df["Body"] > self.df["Body"].shift(1) * 3) &
+            (self.df["Range"] > self.df["Range"].shift(1) * 2) &
+            (self.df["Open_Pct_High"] < 0.20) &
+            (self.df["Close_Pct_High"] > 0.75), "WRD"
             ] = 1
         
         self.df["WRR_D1"] = 0 # Wide Range Reversal Down 1 (Reverses in 1 bar)
         self.df.loc[
             (self.df["WRU"].shift(1) == 1) &
-            (self.df["Close"] < self.df["Low"].shift(1)) &
-            (self.df["Session_H"].shift(1) == 1), "WRR_D1"
+            (self.df["Close"] < self.df["High"].shift(1) - self.df["Range"].shift(1) * 0.66)
+            , "WRR_D1"
         ] = 1
 
         self.df["WRR_D2"] = 0 # Wide Range Reversal Down 2 (Reverses in 2 bar)
@@ -690,42 +692,39 @@ class SessionTimes():
             (self.df["Session_H"].shift(4) == 1), "WRR_D4"
         ] = 1
 
-        self.df["HAM"] = 0 # Hammer
+        self.df["Pin_U"] = 0 # Pin Up
         self.df.loc[
-            (self.df["Open_Pct_High"] < 0.25) &
-            (self.df["Close_Pct_High"] > 0.25) &
+            (self.df["Open_Pct_High"] <= 0.50) &
             (self.df["Close_Pct_High"] < 0.50)
-            , "HAM"] = 1
+            , "Pin_U"] = 1
         
-        self.df["IHAM"] = 0 # Inverted Hammer
+        self.df["Pin_D"] = 0 # Pin Down
         self.df.loc[
-            (self.df["Open_Pct_High"] > 0.75) &
-            (self.df["Close_Pct_High"] < 0.75) &
+            (self.df["Open_Pct_High"] >= 0.50) &
             (self.df["Close_Pct_High"] > 0.50)
-            , "IHAM"] = 1
+            , "Pin_D"] = 1
         
-        self.df["ENG_HAM"] = 0 # Engulfed Hammer
+        self.df["E_Pin_U"] = 0 # Engulfed Pin Up
         self.df.loc[
-            (self.df["HAM"].shift(1) == 1) &
-            (self.df["Close_Pct_High"] < 0.25) &
-            (self.df["Low"] > self.df["Low"].shift(1)) &
-            (self.df["Body"] > self.df["Body"].shift(1) * 1.75) &
-            (self.df["Session_L"].shift(1) == 1)
-        , "ENG_HAM"] = 1
+            (self.df["Pin_U"].shift(1) == 1) &
+            (self.df["Close_Pct_High"] > 0.80) &
+            (self.df["Low"] < self.df["Low"].shift(1)) &
+            (self.df["Close"] < self.df["High"].shift(1) - self.df["Range"].shift(1) * 0.75)
+            # (self.df["Session_L"].shift(1) == 1)
+        , "E_Pin_U"] = 1
 
-        self.df["ENG_IHAM"] = 0 # Engulfed Inverted Hammer
+        self.df["E_Pin_D"] = 0 # Engulfed Inverted Hammer
         self.df.loc[
-            (self.df["IHAM"].shift(1) == 1) &
-            (self.df["Close_Pct_High"] > 0.75) &
-            (self.df["High"] < self.df["High"].shift(1)) &
-            (self.df["Body"] > self.df["Body"].shift(1) * 1.75) &
-            (self.df["Session_H"].shift(1) == 1)
-        , "ENG_IHAM"] = 1
+            (self.df["Pin_D"].shift(1) == 1) &
+            (self.df["Close_Pct_High"] < 0.25) &
+            (self.df["High"] > self.df["High"].shift(1)) &
+            (self.df["Close"] > self.df["Low"].shift(1) + self.df["Range"].shift(1) * 0.75)
+        , "E_Pin_D"] = 1
 
         self.df["WRR_U1"] = 0 # Wide Range Reversal Up 1 (Reverses in 1 bar)
         self.df.loc[
             (self.df["WRD"].shift(1) == 1) &
-            (self.df["Close"] > self.df["High"].shift(1)), "WRR_U1"
+            (self.df["Close"] > self.df["Low"].shift(1) + self.df["Range"].shift(1) * 0.75), "WRR_U1"
         ] = 1
 
         self.df["FED"] = 0 # Full Engulf Down
@@ -765,7 +764,8 @@ class SessionTimes():
         self.df["REJ_L"] = 0 # Rejection of Low
         self.df.loc[
             (self.df["S_REJ"] == 1) &
-            (self.df["Session_L"] == 1)
+            # (self.df["Session_L"] == 1) &
+            (self.df["WRR_U1"])
         , "REJ_L"] = 1
 
 
